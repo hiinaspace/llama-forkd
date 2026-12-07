@@ -1,0 +1,26 @@
+[project]
+name = "llama-forkd"
+version = "0.1.0"
+description = "Zero-copy KV-cache branching daemon and leader-follower coding search over llama.cpp for single consumer GPUs"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Hiina", email = "hiina@hiina.space" }]
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.8", "ty>=0.0.1a0"]
+
+[project.scripts]
+llama-forkd-eval = "llama_forkd.eval_polyglot:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/llama_forkd"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
