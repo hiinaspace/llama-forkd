@@ -16,27 +16,24 @@ Stock `llama-server` duplicates shared prompt prefixes across concurrent slots: 
 
 ## Measured Results (Single RTX 4090, Devstral Small 2 24B `Q4_K_M`)
 
-### 1. Aider Polyglot Python (first 12 exercises, 2-round budget, `git worktree` + `pytest`)
+### 1. Aider Polyglot Python (all 33 single-file exercises, 2-round budget, `git worktree` + `pytest`)
 
 Comparing **B = 1 sequential** (greedy, up to 2 rounds) vs **B = 4 zero-copy leader-follower fork with streaming early-cancel** (if Round 1 fails, prune losers, extend the highest-scoring survivor's warm KV with its `pytest` error, and fork 4 parallel repairs):
 
-| Exercise | Prefix tok | `B = 1` (2-rd) | `B = 4` zero-copy fork + early-cancel | Canceled |
-|---|---:|---|---|---:|
-| `affine-cipher` | 1,815 | FAIL (`36.8 s`, 2 rds) | **PASS** (`19.9 s`, 1 rd, `168 t/s`) | 1 |
-| `beer-song` | 8,174 | PASS (`30.4 s`, 2 rds) | **PASS** (`18.2 s`, 1 rd, `148 t/s`) | 0 |
-| `book-store` | 1,979 | FAIL (`43.9 s`, 2 rds) | **PASS** (`27.9 s`, 1 rd, `171 t/s`) | 0 |
-| `bottle-song` | 1,701 | FAIL (`26.4 s`, 2 rds) | **PASS** (`36.6 s`, 2 rds, R2 fork `0.42 ms`) | 0 |
-| `bowling` | 4,078 | FAIL (`45.9 s`, 2 rds) | FAIL (`58.9 s`, 2 rds) | 0 |
-| `connect` | 1,172 | FAIL (`29.9 s`, 2 rds) | FAIL (`49.5 s`, 2 rds) | 0 |
-| `dominoes` | 1,859 | FAIL (`32.3 s`, 2 rds) | **PASS** (`21.5 s`, 1 rd, `157 t/s`) | 1 |
-| `dot-dsl` | 1,595 | FAIL (`33.6 s`, 2 rds) | **PASS** (`33.8 s`, 2 rds, R2 fork `0.34 ms`) | 0 |
-| `food-chain` | 2,388 | FAIL (`31.9 s`, 2 rds) | **PASS** (`49.5 s`, 2 rds, R2 fork `0.51 ms`) | 0 |
-| `forth` | 3,217 | FAIL (`34.5 s`, 2 rds) | FAIL (`56.4 s`, 2 rds) | 0 |
-| `go-counting` | 1,726 | FAIL (`43.7 s`, 2 rds) | **PASS** (`27.4 s`, 1 rd, `164 t/s`) | 1 |
-| `grade-school` | 2,215 | PASS (`12.3 s`, 1 rd) | **PASS** (`11.2 s`, 1 rd, `172 t/s`) | 2 |
-| **TOTAL** | — | **2 / 12 (16.7%)** in `401.5 s` | **9 / 12 (75.0%)** in **`410.7 s` (+2.3% wall)** | 5 |
+| Arm | Solved | Total Wall Time | Wall Ratio | Notes |
+|---|---:|---:|---:|---|
+| **B = 1 sequential** (greedy, ≤2 rds) | **8 / 33 (24.2%)** | `1,086.7 s` (`18.1 min`) | `1.00×` | Baseline |
+| **B = 4 zero-copy leader-follower + early-cancel** | **20 / 33 (60.6%)** | **`1,145.3 s` (`19.1 min`)** | **`1.05×` (+5.4%)** | **2.5× more solves (+36.4 pp)**, 0 regressions, 18 in-flight branches canceled early, fork `0.09–1.05 ms` |
 
-**4.5× more solves in virtually identical wall-clock time** (`+2.3%`): zero-copy batched decode + Round-1 hits avoiding Round 2 + streaming early-cancel offsetting the 4× branch width.
+**12 exercises solved by `B = 4` where `B = 1` failed:** `affine-cipher`, `book-store`, `bottle-song`, `dominoes`, `dot-dsl`, `food-chain`, `go-counting`, `pig-latin`, `poker`, `tree-building`, `two-bucket`, `zebra-puzzle`.
+
+Notable speedups where `B = 4` was **both solved and faster in wall time** than `B = 1`:
+- `tree-building`: `17.5 s` PASS (1 rd, 1 canceled) vs `59.5 s` FAIL (2 rds)
+- `zebra-puzzle`: `47.2 s` PASS (1 rd, 2 canceled) vs `67.2 s` FAIL (2 rds)
+- `poker`: `28.2 s` PASS (1 rd) vs `42.4 s` FAIL (2 rds)
+- `affine-cipher`: `20.0 s` PASS (1 rd, 1 canceled) vs `36.8 s` FAIL (2 rds)
+- `grep`: `14.3 s` PASS (1 rd, 2 canceled) vs `15.7 s` PASS (1 rd)
+- `proverb`: `6.4 s` PASS (1 rd, 2 canceled) vs `7.8 s` PASS (1 rd)
 
 ### 2. Zero-Copy Prefix Scaling (`llama_fork_bench`, `q8_0` KV, FlashAttention, 192 gen tok/branch)
 
